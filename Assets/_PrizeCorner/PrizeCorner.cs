@@ -37,11 +37,11 @@ public class PrizeCorner : MonoBehaviour {
 	private static bool isActive = false;
 	private static bool isAni = false;
 
-	private KMAudio.KMAudioRef BGM = null;
+	private static KMAudio.KMAudioRef BGM = null;
 
 	private class Baby : MonoBehaviour {
  
-		private PrizeCorner PrizeCornerScript => FindObjectOfType<PrizeCorner>();
+		private PrizeCorner PrizeCornerScript;
 
 		public int id;
 
@@ -64,7 +64,6 @@ public class PrizeCorner : MonoBehaviour {
 		private const float MAX_FEAR = 6f;
 		private const float MAX_AGGRO = 7f;
 
-
 		public void Start() {
 			BabyObj = this.gameObject;
 			Head = this.gameObject.transform.Find("Head").gameObject;
@@ -75,7 +74,8 @@ public class PrizeCorner : MonoBehaviour {
 			WipeMemory();
 		}
 
-		public void PostSetup(int id, bool debug) {
+		public void PostSetup(PrizeCorner prizeCorner, int id, bool debug) {
+			this.PrizeCornerScript = prizeCorner;
 			this.id = id;
 			this.DebugMode = debug;
 
@@ -140,6 +140,11 @@ public class PrizeCorner : MonoBehaviour {
 		public void Stop() {
 			WipeMemory();
 			SetActive(false);
+
+			if(scream != null) {
+				scream.StopSound();
+				scream = null;
+			}
 		}
 
 		public void SetActive(bool active) {
@@ -168,10 +173,6 @@ public class PrizeCorner : MonoBehaviour {
 		TimerKMS.OnInteract += delegate () { TimerPress(); return false; };
 	}
 
-	void OnDestroy () { //Shit you need to do when the bomb ends
-		
-	}
-
 	void Activate () { //Shit that should happen when the bomb arrives (factory)/Lights turn on
 
 	}
@@ -183,8 +184,23 @@ public class PrizeCorner : MonoBehaviour {
 			BabyColiders[Array.IndexOf(BabyOBJs, bb)] = bb.transform.Find("Baby_Colider").gameObject;
 
 			bb.AddComponent<Baby>();
-			bb.GetComponent<Baby>().PostSetup(Array.IndexOf(BabyOBJs, bb), DebugMode);
+			bb.GetComponent<Baby>().PostSetup(this, Array.IndexOf(BabyOBJs, bb), DebugMode);
 		}
+
+		isActive = false;
+		isAni = false;
+		if (BGM != null) {
+			BGM.StopSound();
+			BGM = null;
+		}
+
+		Debug.LogFormat("[Prize Corner #{0}] Running v1.1.", ModuleId);
+	}
+
+	void OnDestroy() { //Shit you need to do when the bomb ends
+		EnvironmentEvents.OnLightsOn -= OnLightsOn;
+		isActive = false;
+		isAni = false;
 	}
 
 	void Update () { //Shit that happens at any point after initialization
@@ -193,7 +209,7 @@ public class PrizeCorner : MonoBehaviour {
 
 		RaycastHit[] allHit = Physics.RaycastAll(ray);
 		foreach (RaycastHit hit in allHit) {
-			if ("Baby_Colider" == hit.collider.name) {
+			if ("Baby_Colider" == hit.collider.name && hit.collider.gameObject.transform.IsChildOf(transform)) {
 				BabyOBJs[Array.IndexOf(BabyColiders, hit.collider.gameObject)].GetComponent<Baby>().isFlashed = true;
 				break;
 			}
@@ -216,8 +232,13 @@ public class PrizeCorner : MonoBehaviour {
 	}
 
 	void TimerPress() {
-		StartCoroutine(StartupAni());
+		if (isAni || isActive) {
+			Debug.LogFormat("[Prize Corner #{0}] Attempting to start, but this or another instance is already active.", ModuleId);
+			return;
+		}
 
+		Debug.LogFormat("[Prize Corner #{0}] Starting.", ModuleId);
+		StartCoroutine(StartupAni());
 	}
 
 	private void OnEnable() {
@@ -231,6 +252,7 @@ public class PrizeCorner : MonoBehaviour {
 	private void OnLightsOn(bool _) {
 		if (isActive && !Application.isEditor) {
 			SceneManager.Instance.GameplayState.Room.CeilingLight.TurnOff(false);
+			Debug.LogFormat("[Prize Corner #{0}] Lights attempted to turn on, turning them off.", ModuleId);
 		}
 	}
 
@@ -270,7 +292,8 @@ public class PrizeCorner : MonoBehaviour {
 
 		isAni = true;
 		isActive = false;
-		
+		Debug.LogFormat("[Prize Corner #{0}] Time's up! Module solved.", ModuleId);
+
 		foreach (GameObject bb in BabyOBJs) {
 			bb.GetComponent<Baby>().Stop();
 		}
@@ -288,12 +311,16 @@ public class PrizeCorner : MonoBehaviour {
 		isAni = false;
 	}
 
+
+/* I have no idea how I would implement this without making it trivial :<
+ 
 #pragma warning disable 414
 	private readonly string TwitchHelpMessage = @"Use !{0} to do something.";
 #pragma warning restore 414
 
 	IEnumerator ProcessTwitchCommand (string Command) {
-		Command = Command.Trim().ToUpper();
+		Command = Command.Trim().ToUpperInvariant();
+		Solve();
 		string[] cmds = Command.Split(' ');
 
 		yield return null;
@@ -302,4 +329,6 @@ public class PrizeCorner : MonoBehaviour {
 	IEnumerator TwitchHandleForcedSolve () {
 		yield return null;
 	}
+*/
+
 }
