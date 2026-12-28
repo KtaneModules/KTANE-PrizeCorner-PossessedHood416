@@ -1,0 +1,10 @@
+{
+  "name": "PrizeCorner-Editor",
+  "references": [
+    "PrizeCorner"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": []
+}
